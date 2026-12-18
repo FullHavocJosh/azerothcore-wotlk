@@ -1,6 +1,70 @@
-## 7.0.0-dev.1 | Commit: [0c4feb674444210da295751a0c4e5eefb9c771f1
-](https://github.com/azerothcore/azerothcore-wotlk/commit/0c4feb674444210da295751a0c4e5eefb9c771f1
+## 17.0.0-dev.0 | Commit: [b024cdb089c565ffb1c636e31a123f8f88c48478
 
+](https://github.com/azerothcore/azerothcore-wotlk/commit/b024cdb089c565ffb1c636e31a123f8f88c48478
+
+`playercreateinfo`, `playercreateinfo_action` and `playercreateinfo_item` now select rows with a
+race/class bitmask, matching `playercreateinfo_skills`, `playercreateinfo_cast_spell` and
+`playercreateinfo_spell_custom`, which already did. The `race` and `class` columns are replaced by
+`raceMask` and `classMask`, so one row can now cover several races and classes.
+
+### How to upgrade
+
+Existing rows, custom ones included, are converted in place by the migration. Nothing needs
+re-entering, and start positions that a realm has moved are kept.
+
+**Race and class ids above 32 cannot be converted**, because a mask is 32 bits and there is no bit
+to hold them. The update checks for them before it changes anything and stops with
+
+> A race or class id above 32 does not fit a 32 bit mask. Remap or remove those rows, then re-run.
+
+leaving all three tables as they were. Find them with
+
+```sql
+SELECT * FROM playercreateinfo WHERE race > 32 OR class > 32;
+```
+
+and the same on `playercreateinfo_action` and `playercreateinfo_item`, then remap or remove them and
+run the update again. Nothing needs undoing first.
+
+SQL that **writes** these tables does need updating. Race and class ids are 1-based, so an id `n`
+becomes `1 << (n - 1)`: race 3 (Dwarf) becomes `raceMask` 4, class 3 (Hunter) becomes `classMask` 4.
+Anything reading `playercreateinfo.race` or `.class` needs the new column names.
+
+A stored 0 keeps meaning "all" in `playercreateinfo_action` and `playercreateinfo_item`.
+`playercreateinfo` is the exception: it now refuses an empty mask and logs an `sql.sql` error,
+because that table creates the race/class pairs rather than decorating existing ones, so "all" there
+would invent pairs the game does not have, such as a human shaman, and offer them at character
+creation. Every row there has to name its races and its classes.
+
+Positional inserts are the dangerous case, because they keep working while meaning something else.
+A statement like `INSERT INTO playercreateinfo VALUES (3, 1, ...)` meant dwarf warrior and now means
+human plus orc warrior, and the row count is unchanged so nothing reports a problem.
+
+Two modules are affected:
+
+- **mod-arac** ([heyitsbench/mod-arac](https://github.com/heyitsbench/mod-arac)) inserts
+  positionally into both `playercreateinfo` and `playercreateinfo_action`. Applied after this
+  change, every row lands without error while covering the wrong combinations: 100 race/class
+  combinations become 65, with 16 covered by more than one row. Characters belonging to a
+  combination that is no longer defined stop appearing in the character list and cannot be loaded.
+- **mod-worgoblin** ([heyitsbench/mod-worgoblin](https://github.com/heyitsbench/mod-worgoblin))
+  names the column in every statement that touches these tables, both its `DELETE`s and its
+  `INSERT`s, so applying it to a converted database fails immediately with
+  `Unknown column 'race'` and changes nothing. Loud and harmless, but it still needs updating.
+
+Update either module before applying this.
+
+One row class is dropped by the migration: a `playercreateinfo_action` row with `race` or `class`
+set to 0. Such a row did nothing before, because it resolved to a race or class that does not exist,
+but as a mask 0 means "all" and the row would suddenly apply to every character. The shipped data
+has none; this only affects custom rows.
+
+Overlapping masks are now representable, where one row per race/class pair made them impossible.
+All three loaders log an `sql.sql` error when two rows cover the same pair.
+
+## 7.0.0-dev.1 | Commit: [0c4feb674444210da295751a0c4e5eefb9c771f1
+
+](https://github.com/azerothcore/azerothcore-wotlk/commit/0c4feb674444210da295751a0c4e5eefb9c771f1
 
 ### How to upgrade
 
@@ -21,8 +85,8 @@ You have realm 1, 2, 3
 (1, "This Motd will show for 1")
 
 ## 6.0.0-dev.3 | Commit: [44b7a0666c78dc99ab0bbc94045abb6685b3ad86
-](https://github.com/azerothcore/azerothcore-wotlk/commit/44b7a0666c78dc99ab0bbc94045abb6685b3ad86
 
+](https://github.com/azerothcore/azerothcore-wotlk/commit/44b7a0666c78dc99ab0bbc94045abb6685b3ad86
 
 ### Added
 
@@ -33,82 +97,96 @@ You have realm 1, 2, 3
 - No special changes needed. The new hook is available for use and should not interfere with any existing hooks or logic.
 
 ## 6.0.0-dev.2 | Commit: [680e60c68b1864596bf23d427e9f4742c6437b86
+
 ](https://github.com/azerothcore/azerothcore-wotlk/commit/680e60c68b1864596bf23d427e9f4742c6437b86
 
-
 ### Changed
+
 Removed Rate.XP.BattlegroundKill, added one rate config for each bg.
 
 ### How to upgrade
 
 Delete Rate.XP.BattlegroundKill, and then set all the battlegroundkill rate for each bg.
-Rate.XP.BattlegroundKillAV   = 1
-Rate.XP.BattlegroundKillWSG  = 1
-Rate.XP.BattlegroundKillAB   = 1
+Rate.XP.BattlegroundKillAV = 1
+Rate.XP.BattlegroundKillWSG = 1
+Rate.XP.BattlegroundKillAB = 1
 Rate.XP.BattlegroundKillEOTS = 1
 Rate.XP.BattlegroundKillSOTA = 1
-Rate.XP.BattlegroundKillIC   = 1
-
+Rate.XP.BattlegroundKillIC = 1
 
 ## 6.0.0-dev.1 | Commit: [de13bf426e162ee10cbd5470cec74122d1d4afa0
+
 ](https://github.com/azerothcore/azerothcore-wotlk/commit/de13bf426e162ee10cbd5470cec74122d1d4afa0
 
-
 ## How to upgrade
+
 - `PrepareStatment`
 
 ```diff
 - setNull(...)
 + SetData(...)
 ```
+
 ```diff
 - setBool(...)
 + SetData(...)
 ```
+
 ```diff
 - setUInt8(...)
 + SetData(...)
 ```
+
 ```diff
 - setInt8(...)
 + SetData(...)
 ```
+
 ```diff
 - setUInt16(...)
 + SetData(...)
 ```
+
 ```diff
 - setInt16(...)
 + SetData(...)
 ```
+
 ```diff
 - setUInt32(...)
 + SetData(...)
 ```
+
 ```diff
 - setUInt64(...)
 + SetData(...)
 ```
+
 ```diff
 - setInt64(...)
 + SetData(...)
 ```
+
 ```diff
 - setFloat(...)
 + SetData(...)
 ```
+
 ```diff
 - setDouble(...)
 + SetData(...)
 ```
+
 ```diff
 - setString(...)
 + SetData(...)
 ```
+
 ```diff
 - setStringView(...)
 + SetData(...)
 ```
+
 ```diff
 - setBinary(...)
 + SetData(...)
@@ -120,62 +198,75 @@ Rate.XP.BattlegroundKillIC   = 1
 - GetBool()
 + Get<bool>()
 ```
+
 ```diff
 - GetUInt8()
 + Get<uint8>()
 ```
+
 ```diff
 - GetInt8()
 + Get<int8>()
 ```
+
 ```diff
 - GetUInt16()
 + Get<uint16>()
 ```
+
 ```diff
 - GetInt16()
 + Get<int16>()
 ```
+
 ```diff
 - GetUInt32()
 + Get<uint32>()
 ```
+
 ```diff
 - GetInt32()
 + Get<int32>()
 ```
+
 ```diff
 - GetUInt64()
 + Get<uint64>()
 ```
+
 ```diff
 - GetInt64()
 + Get<int64>()
 ```
+
 ```diff
 - GetFloat()
 + Get<float>()
 ```
+
 ```diff
 - GetDouble()
 + Get<double>()
 ```
+
 ```diff
 - GetString()
 + Get<std::string>()
 ```
+
 ```diff
 - GetStringView()
 + Get<std::string_view>()
 ```
+
 ```diff
 - GetBinary()
 + Get<Binary>()
 ```
 
 ## 5.0.0-dev.1 | Commit: [8b7df23f064f8c1c41aea222342b53f109c4e3b9
-](https://github.com/azerothcore/azerothcore-wotlk/commit/8b7df23f064f8c1c41aea222342b53f109c4e3b9
 
+](https://github.com/azerothcore/azerothcore-wotlk/commit/8b7df23f064f8c1c41aea222342b53f109c4e3b9
 
 ### How to upgrade
 
@@ -183,18 +274,20 @@ Rate.XP.BattlegroundKillIC   = 1
 - time(nullptr)
 + GameTime::GetGameTime().count()
 ```
+
 ```diff
 - sWorld->GetGameTime()
 + GameTime::GetGameTime().count()
 ```
+
 ```diff
 - World::GetGameTimeMS()
 + GameTime::GetGameTimeMS().count()
 ```
 
 ## 5.0.0-dev.0 | Commit: [2fd8b00d7bac1f9c9b565916453cf490fb069df0
-](https://github.com/azerothcore/azerothcore-wotlk/commit/2fd8b00d7bac1f9c9b565916453cf490fb069df0
 
+](https://github.com/azerothcore/azerothcore-wotlk/commit/2fd8b00d7bac1f9c9b565916453cf490fb069df0
 
 We suggest that you always use the latest version of our master branch.
 https://github.com/azerothcore/azerothcore-wotlk/tree/master
@@ -214,8 +307,8 @@ If this causes an issue for in game or custom spawns the following line of SAI c
 Special thanks to @Shin @Kitzunu @M'Dic for assistance.
 
 ## 4.0.0-dev.13 | Commit: [bc82f36f1ff46bb21d32e1cfdaec8271dde08af1
-](https://github.com/azerothcore/azerothcore-wotlk/commit/bc82f36f1ff46bb21d32e1cfdaec8271dde08af1
 
+](https://github.com/azerothcore/azerothcore-wotlk/commit/bc82f36f1ff46bb21d32e1cfdaec8271dde08af1
 
 ### Added
 
@@ -272,34 +365,32 @@ Special thanks to @Shin @Kitzunu @M'Dic for assistance.
 ```
 
 ## 4.0.0-dev.12 | Commit: [bcec4191e43de8a7b57a4219d6baaa7c5e3dfaf1
+
 ](https://github.com/azerothcore/azerothcore-wotlk/commit/bcec4191e43de8a7b57a4219d6baaa7c5e3dfaf1
-
-
 
 ### Added
 
 - Added `OnPlayerPVPFlagChange` hook, it will be executed after the pvp flag from a player gets changed.
 
-
-
 ## 4.0.0-dev.11 | Commit: [d18545263fda54e19c875d22adfb28ae4072ec01
-](https://github.com/azerothcore/azerothcore-wotlk/commit/d18545263fda54e19c875d22adfb28ae4072ec01
 
+](https://github.com/azerothcore/azerothcore-wotlk/commit/d18545263fda54e19c875d22adfb28ae4072ec01
 
 ### Added
 
 - Added `OnBeforeFinalizePlayerWorldSession ` that can be used to modify the cache version that is sent to the client via modules.
-## 4.0.0-dev.10 | Commit: [0897705a6814fc19007e5f88fbcb98b3689880c9
-](https://github.com/azerothcore/azerothcore-wotlk/commit/0897705a6814fc19007e5f88fbcb98b3689880c9
 
+## 4.0.0-dev.10 | Commit: [0897705a6814fc19007e5f88fbcb98b3689880c9
+
+](https://github.com/azerothcore/azerothcore-wotlk/commit/0897705a6814fc19007e5f88fbcb98b3689880c9
 
 ### How to upgrade
 
 Upgrade your Boost version to 1.74 or higher.
 
 ## 4.0.0-dev.9 | Commit: [edfc2a8db48a17bf3e9ace0b36edc819aa0e5e23
-](https://github.com/azerothcore/azerothcore-wotlk/commit/edfc2a8db48a17bf3e9ace0b36edc819aa0e5e23
 
+](https://github.com/azerothcore/azerothcore-wotlk/commit/edfc2a8db48a17bf3e9ace0b36edc819aa0e5e23
 
 Changelog for commit "[feature(Core/Spells): Allow to learn all spells for characters on creation](https://github.com/azerothcore/azerothcore-wotlk/commit/06ee4ea7c46a5c0494dd7502a7646e84f83dab89)"
 
@@ -317,8 +408,8 @@ Changelog for commit "[feature(Core/Spells): Allow to learn all spells for chara
 - Update the worldserver.conf file with the new PlayerStart.AllSpells if you want to change it to "ON". Otherwise it will go with the default option "OFF" from the worldserver.conf.dist file.
 
 ## 4.0.0-dev.8 | Commit: [edfc2a8db48a17bf3e9ace0b36edc819aa0e5e23
-](https://github.com/azerothcore/azerothcore-wotlk/commit/edfc2a8db48a17bf3e9ace0b36edc819aa0e5e23
 
+](https://github.com/azerothcore/azerothcore-wotlk/commit/edfc2a8db48a17bf3e9ace0b36edc819aa0e5e23
 
 Changelog for commit "[fix(Core/Player): Use SkillLineAbility.dbc to determine player initial spells - skill assignment done in a new table `playercreateinfo_skills`](https://github.com/azerothcore/azerothcore-wotlk/commit/1be561e03b56dc396270335886e59eddad9fa0c6)"
 
@@ -369,49 +460,59 @@ Changelog for commit "[fix(Core/Player): Use SkillLineAbility.dbc to determine p
 - for example skillLine->forward_spellid will become skillLine->SupercededBySpell
 
 ## 4.0.0-dev.7 | Commit: [59a3912a3b3bd4dd2d8e2b1c2cdd225b9c4d6244
+
 ](https://github.com/azerothcore/azerothcore-wotlk/commit/59a3912a3b3bd4dd2d8e2b1c2cdd225b9c4d6244
 
-
 ### Removed
+
 - Old gossips api [#5414](https://github.com/azerothcore/azerothcore-wotlk/pull/5414)
 
 ### How to upgrade
+
 - `player->ADD_GOSSIP_ITEM(whatever)` -> `AddGossipItemFor(player, whatever)`
 - `player->ADD_GOSSIP_ITEM_DB(whatever)` -> `AddGossipItemFor(player, whatever)`
 - `player->ADD_GOSSIP_ITEM_EXTENDED(whatever)` -> `AddGossipItemFor(player, whatever)`
 - `player->CLOSE_GOSSIP_MENU()` -> `CloseGossipMenuFor(player)`
 - `player->SEND_GOSSIP_MENU(textid, creature->GetGUID())` -> `SendGossipMenuFor(player, textid, creature->GetGUID())`
 
-You also need  `#include "ScriptedGossip.h"` in your cpp files
+You also need `#include "ScriptedGossip.h"` in your cpp files
 
 ## 4.0.0-dev.6 | Commit: [59a3912a3b3bd4dd2d8e2b1c2cdd225b9c4d6244
+
 ](https://github.com/azerothcore/azerothcore-wotlk/commit/59a3912a3b3bd4dd2d8e2b1c2cdd225b9c4d6244
 
-
 ### Changed
+
 - New options for loading scripts `static dynamic minimal-static minimal-dynamic` [#5346](https://github.com/azerothcore/azerothcore-wotlk/pull/5346)
+
 ```
 static - Build statically. Default option. for all scripts (As it was before)
 dynamic - Build dynamically. After start support Dynamic Linking Library (DLL) can make separated library for each script. Now don't support
 minimal-static - builds commands and spells statically
 minimal-dynamic - builds commands and spells dynamically. Now don't support
 ```
+
 - Also the default value which is provided by the `SCRIPTS` variable is overwriteable through the `SCRIPTS_COMMANDS, SCRIPTS_SPELLS...` variable.
 - Each subdirectory contains it's own translation unit now which is responsible for loading it's directory
 - If module using deprecated script loader api, you get error message.
+
 ```cmake
 > Module (mod-ah-bot) using deprecated loader api
 ```
 
 ### How to upgrade
+
 - For most modules, the `CMakeLists.txt' file is no longer needed
 - Need change script loader file.
+
 ```
 1. Rename extension in file to `.cpp`
 2. Rename general loading function to `Add(module name with replace all whitespace to '_')Scripts()`.
 3. Delete macros `AC_ADD_SCRIPT_LOADER` from `CMakeLists.txt`
 ```
+
 - Example loader script for modules:
+
 ```cpp
 /*
  * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license: https://github.com/azerothcore/azerothcore-wotlk/blob/master/LICENSE
@@ -426,51 +527,62 @@ void Addmod_server_auto_shutdownScripts()
     AddSC_ServerAutoShutdown();
 }
 ```
+
 - List modules support new script loader api:
-https://github.com/azerothcore/mod-server-auto-shutdown
+  https://github.com/azerothcore/mod-server-auto-shutdown
 
 ## 4.0.0-dev.5 | Commit: [59a3912a3b3bd4dd2d8e2b1c2cdd225b9c4d6244
+
 ](https://github.com/azerothcore/azerothcore-wotlk/commit/59a3912a3b3bd4dd2d8e2b1c2cdd225b9c4d6244
 
-
 ### Added
+
 - New cmake option `WITH_STRICT_DATABASE_TYPE_CHECKS` [#5611](https://github.com/azerothcore/azerothcore-wotlk/pull/5611)
 
 ### Changed
+
 - Prevent mixing databases with query holders [#5611](https://github.com/azerothcore/azerothcore-wotlk/pull/5611)
 - Prevent using prepared statements on wrong database [#5611](https://github.com/azerothcore/azerothcore-wotlk/pull/5611)
 - Prevent committing transactions started on a different database [#5611](https://github.com/azerothcore/azerothcore-wotlk/pull/5611)
 - Convert async queries to new query callbacks [#5611](https://github.com/azerothcore/azerothcore-wotlk/pull/5611)
 
 ### How to upgrade
+
 - `PreparedStatement`
+
 ```diff
 - PreparedStatement* stmt = LoginDatabase.GetPreparedStatement(LOGIN_UPD_LOGONPROOF);
 + LoginDatabasePreparedStatement* stmt = LoginDatabase.GetPreparedStatement(LOGIN_UPD_LOGONPROOF);
 ```
+
 - `SQLTransaction`
+
 ```diff
 - SQLTransaction trans = CharacterDatabase.BeginTransaction();
 + CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
 ```
+
 ## 4.0.0-dev.4 | Commit: [fbad1f3d6c27a5d3eea22483913c67a827ab01be
+
 ](https://github.com/azerothcore/azerothcore-wotlk/commit/fbad1f3d6c27a5d3eea22483913c67a827ab01be
 
-
 ### Added
+
 - new hook `OnBeforeSendJoinMessageArenaQueue` and `OnBeforeSendExitMessageArenaQueue`
 
 ### Changed
+
 - Rename `CanExitJoinMessageArenaQueue` to `OnBeforeSendExitMessageArenaQueue`
 - Rename `CanSendJoinMessageArenaQueue` to `OnBeforeSendJoinMessageArenaQueue`
 
 ### How to upgrade
+
 - Just rename all hooks from `CanExitJoinMessageArenaQueue` and `CanSendMessageArenaQueue`, to `OnBeforeSendExitMessageArenaQueue`
 - Just rename all hooks from `CanSendJoinMessageArenaQueue` and `OnBeforeSendJoinMessageArenaQueue`
 
 ## 4.0.0-dev.3 | Commit: [c35dde6fae732269357b78fb796fba21956b83fc
-](https://github.com/azerothcore/azerothcore-wotlk/commit/c35dde6fae732269357b78fb796fba21956b83fc
 
+](https://github.com/azerothcore/azerothcore-wotlk/commit/c35dde6fae732269357b78fb796fba21956b83fc
 
 Changelog for commit "[refactor(Collision): Update some methods to UpperCamelCase](https://github.com/azerothcore/azerothcore-wotlk/commit/b84f9b8a4b334632cb37dcebbb2dd4e087f65610)"
 
@@ -509,12 +621,10 @@ Example: `getAreaInfo` -> `GetAreaInfo`
 
 ## 4.0.0-dev.2 | Commit: [3f70d0b80ff483f142ffbebf8960aeb503913a35](https://github.com/azerothcore/azerothcore-wotlk/commit/3f70d0b80ff483f142ffbebf8960aeb503913a35)
 
-
 ### Added
+
 - Created new changelog system.
 
 ### How to upgrade
 
 To create a new changelog please follow the instructions on our [wiki page](https://www.azerothcore.org/wiki/how-to-use-changelog)
-
-

@@ -2,20 +2,33 @@ name: nopch-build
 on:
   push:
     branches:
-      - 'master'
-      - 'test-staging'
+      - "master"
+      - "test-staging"
+    # Skip when every changed file is docs or non-build GitHub config. A
+    # filtered-out workflow never starts, so it can't cancel an in-progress
+    # run for the same ref either.
+    paths-ignore:
+      - "**/*.md"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/FUNDING.yml"
+      - ".github/labeler.yml"
   pull_request:
     types:
       - opened
       - reopened
       - synchronize
       - ready_for_review
+    paths-ignore:
+      - "**/*.md"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/FUNDING.yml"
+      - ".github/labeler.yml"
   workflow_dispatch:
     inputs:
       scope:
-        description: 'e2e scope after the clang-18 build'
+        description: "e2e scope after the clang-18 build"
         required: false
-        default: 'full'
+        default: "full"
         type: choice
         options: [smoke, full]
 
@@ -82,7 +95,7 @@ jobs:
           CC: ${{ matrix.compiler.CC }}
           CXX: ${{ matrix.compiler.CXX }}
           pch: false
-          modules: true  # optional: include module compilation if desired
+          modules: true # optional: include module compilation if desired
 
   e2e:
     name: e2e ${{ inputs.scope || 'full' }}

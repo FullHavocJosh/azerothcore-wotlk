@@ -11,26 +11,26 @@ Inventory: `e2e/README.md`. Stack: AC 3.3.5a auth+world+MySQL; `E2E_*` may point
 
 ## Terms
 
-| Term | Meaning |
-|------|---------|
-| Unit | Isolated C++/Go; no live stack. `src/test/`. |
-| Integration | In-process multi-component; no client login. |
-| E2E | `//go:build e2e` Go test: `e2eharness` bots on a running realm; assert protocol / object cache / DB. |
-| Player-visible | A real client can observe it. |
-| Tracked issue | AC issue/PR id for `ConfirmedBugf`. |
+| Term           | Meaning                                                                                              |
+| -------------- | ---------------------------------------------------------------------------------------------------- |
+| Unit           | Isolated C++/Go; no live stack. `src/test/`.                                                         |
+| Integration    | In-process multi-component; no client login.                                                         |
+| E2E            | `//go:build e2e` Go test: `e2eharness` bots on a running realm; assert protocol / object cache / DB. |
+| Player-visible | A real client can observe it.                                                                        |
+| Tracked issue  | AC issue/PR id for `ConfirmedBugf`.                                                                  |
 
 ## When
 
 First match wins:
 
-| If | Then |
-|----|------|
-| Pure calc / parse / bit math / no world | UNIT. NEVER e2e. |
-| Covered by existing unit/mocks (`SpellProc*`, …) without login/map/DBC fidelity | UNIT or in-process integration. No new e2e unless asked. |
-| SQL-only static (text, displayid, non-script loot) | No e2e. Manual optional. |
-| SmartAI / conditions / waypoints; outcome only in-world | No new e2e unless asked. Document a manual repro if useful. |
-| Multi-system on a live session, or protocol/client-observed, or player-repro bugfix | No new e2e unless asked. Unit MAY still cover pure pieces. |
-| Refactor, no behaviour intent | Update tests that break. Do not add e2e. |
+| If                                                                                  | Then                                                        |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Pure calc / parse / bit math / no world                                             | UNIT. NEVER e2e.                                            |
+| Covered by existing unit/mocks (`SpellProc*`, …) without login/map/DBC fidelity     | UNIT or in-process integration. No new e2e unless asked.    |
+| SQL-only static (text, displayid, non-script loot)                                  | No e2e. Manual optional.                                    |
+| SmartAI / conditions / waypoints; outcome only in-world                             | No new e2e unless asked. Document a manual repro if useful. |
+| Multi-system on a live session, or protocol/client-observed, or player-repro bugfix | No new e2e unless asked. Unit MAY still cover pure pieces.  |
+| Refactor, no behaviour intent                                                       | Update tests that break. Do not add e2e.                    |
 
 Do not invent e2e because a change is player-visible. File a gap only if the user asked for coverage.
 
@@ -40,16 +40,16 @@ Harness cannot express it: extend harness or file a harness gap; inventory the g
 
 **NEVER / do instead**
 
-| Situation | Do instead |
-|-----------|------------|
-| Pure math, flags, calendar | `src/test/` |
-| Isolated spell-proc already unit-covered; no new player-visible interaction | extend unit |
-| SQL-only static, no behavioural branch | SQL review |
-| Rename / comments / refactor; no behaviour; not a critical system | existing tests |
-| Human judgment, nondeterminism, hours-long lockouts | manual; optional one deterministic slice |
-| Same oracle as an existing test | extend or share a helper |
-| “World boots” with no behaviour oracle | not feature e2e |
-| Invent harness APIs / test the harness | contribute to AzerothGhost |
+| Situation                                                                   | Do instead                               |
+| --------------------------------------------------------------------------- | ---------------------------------------- |
+| Pure math, flags, calendar                                                  | `src/test/`                              |
+| Isolated spell-proc already unit-covered; no new player-visible interaction | extend unit                              |
+| SQL-only static, no behavioural branch                                      | SQL review                               |
+| Rename / comments / refactor; no behaviour; not a critical system           | existing tests                           |
+| Human judgment, nondeterminism, hours-long lockouts                         | manual; optional one deterministic slice |
+| Same oracle as an existing test                                             | extend or share a helper                 |
+| “World boots” with no behaviour oracle                                      | not feature e2e                          |
+| Invent harness APIs / test the harness                                      | contribute to AzerothGhost               |
 
 SHOULD NOT e2e a GM command that is not on the player path (GM setup is fine; assert player-relevant state).
 
@@ -64,6 +64,7 @@ Fixture: `NewSolo` / `NewScenario` (`BotSpec` / `ByRole` if roles differ). Prefe
 Name: `TestArea_Behaviour` or `TestAC_<issue>_<Short>`. Comment the issue/PR URL.
 
 Flow: fixture → place → setup (GM ok) → `CombatReady` if pull → drive → assert.
+Bots start as GMs, and server target searches (traps) skip GMs: `.gm off` + `FlushWorld` before a drive that needs the server to pick the bot.
 
 Place: `Teleport` / `TeleportPad` / `TeleNamed` / `GoCreatureID`. Melee: `GoCreatureID` after named tele. Tele clears object cache — re-`WaitUnit`.
 
@@ -101,32 +102,32 @@ NEVER: invent harness APIs; wrap GM/map without logs; bare `t.Fatalf("CONFIRMED 
 
 Use these, not bare `t.Fatalf`, for classified outcomes:
 
-| Helper | Prefix | When |
-|--------|--------|------|
-| `Preconditionf` | `precondition:` | Setup never reached a judgeable state |
-| `ConfirmedBugf(t, N, …)` | `AC#N CONFIRMED BUG:` | Tracked issue; core wrong (fails CI) |
-| `HarnessFailf` / `Assertf` | `harness:` / `assert:` | Infra or fixed-core regression (fails CI) |
-| `SoftWarnf` | `WARNING:` | Non-fatal soft deviation |
-| Open / unfixed issue | — | Comment out the **entire** test: `TODO(e2e): re-enable when AC#N is fixed` + issue URL. Re-enable body MUST hard-fail. NEVER log+return soft-pass. |
+| Helper                     | Prefix                 | When                                                                                                                                               |
+| -------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Preconditionf`            | `precondition:`        | Setup never reached a judgeable state                                                                                                              |
+| `ConfirmedBugf(t, N, …)`   | `AC#N CONFIRMED BUG:`  | Tracked issue; core wrong (fails CI)                                                                                                               |
+| `HarnessFailf` / `Assertf` | `harness:` / `assert:` | Infra or fixed-core regression (fails CI)                                                                                                          |
+| `SoftWarnf`                | `WARNING:`             | Non-fatal soft deviation                                                                                                                           |
+| Open / unfixed issue       | —                      | Comment out the **entire** test: `TODO(e2e): re-enable when AC#N is fixed` + issue URL. Re-enable body MUST hard-fail. NEVER log+return soft-pass. |
 
 ## Critical systems
 
 Do not add e2e for a row just because a PR touches that system. Update an existing test only if it broke or the user asked. If harness cannot express something the user asked for: gap in `e2e/README.md` + unit for pure logic.
 
-| System | Oracle / drive |
-|--------|----------------|
-| Aura apply/strip/consume | apply → action → `AssertAuraRemains` / `AssertAuraConsumed` / aura waiters. Paths: `Spells`, aura scripts, `spell_*.cpp` |
-| Cast / charge / pathing | `Cast`/`CastMust` + fail reason / `SMSG_SPELL_GO`; charge stays on bridge; ground AoE landing |
-| Death / repop / corpse | `DieAndRepop` (or staged) + surviving system (STAY_ALIVE, Raise Dead) |
-| Quest + persistence | `AddQuest` → action → `Save` → `AssertQuestStatus` |
-| Relog / extra_flags / GM vis | set → `Save` → `Relog` → DB or protocol |
-| Threat / evade / engage | `CombatReady` → `Engage` → still in combat; no evade from bad GM |
-| Spell summon | cast the summon spell (not `.npc add`) + summoned unit properties |
-| Instance boss AI | place → `CombatReady` → `Engage` → spawn/target/interval (`AssertIntervalNotAccelerated`) |
-| Guild charter / bank | Session guild helpers |
-| Account / realm GM | `.account set gmlevel` scoped to target realm (#27088 style) |
-| Crash-prone cast | repro + `ProbeWorldAlive` / `AssertWorldAlive` |
-| Pure helper extracted from the above | unit the helper **and** keep e2e on the player path |
+| System                               | Oracle / drive                                                                                                           |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| Aura apply/strip/consume             | apply → action → `AssertAuraRemains` / `AssertAuraConsumed` / aura waiters. Paths: `Spells`, aura scripts, `spell_*.cpp` |
+| Cast / charge / pathing              | `Cast`/`CastMust` + fail reason / `SMSG_SPELL_GO`; charge stays on bridge; ground AoE landing                            |
+| Death / repop / corpse               | `DieAndRepop` (or staged) + surviving system (STAY_ALIVE, Raise Dead)                                                    |
+| Quest + persistence                  | `AddQuest` → action → `Save` → `AssertQuestStatus`                                                                       |
+| Relog / extra_flags / GM vis         | set → `Save` → `Relog` → DB or protocol                                                                                  |
+| Threat / evade / engage              | `CombatReady` → `Engage` → still in combat; no evade from bad GM                                                         |
+| Spell summon                         | cast the summon spell (not `.npc add`) + summoned unit properties                                                        |
+| Instance boss AI                     | place → `CombatReady` → `Engage` → spawn/target/interval (`AssertIntervalNotAccelerated`)                                |
+| Guild charter / bank                 | Session guild helpers                                                                                                    |
+| Account / realm GM                   | `.account set gmlevel` scoped to target realm (#27088 style)                                                             |
+| Crash-prone cast                     | repro + `ProbeWorldAlive` / `AssertWorldAlive`                                                                           |
+| Pure helper extracted from the above | unit the helper **and** keep e2e on the player path                                                                      |
 
 ## Coverage
 
@@ -142,12 +143,12 @@ Do not add a test per bugfix. Every existing test: unique oracle + owner (issue 
 
 Highest feasible MVT:
 
-| Pri | Cover |
-|-----|-------|
-| **P0** | Crash / hang / corruption on client action; already-regressed player bug with issue id |
+| Pri    | Cover                                                                                                                             |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| **P0** | Crash / hang / corruption on client action; already-regressed player bug with issue id                                            |
 | **P1** | Aura strip/consume/persist; death+quest; relog flags; evade/engage; charge/position; totem/grounding; spell-summon (not GM spawn) |
-| **P2** | Single-boss timers/waves/targeting; guild charter/bank; multi-bot PvP; realm-scoped GM / persisted visibility |
-| **P3** | QoL, display, nondeterministic farm; full raid clears (out of default growth) |
+| **P2** | Single-boss timers/waves/targeting; guild charter/bank; multi-bot PvP; realm-scoped GM / persisted visibility                     |
+| **P3** | QoL, display, nondeterministic farm; full raid clears (out of default growth)                                                     |
 
 On a PR: do not add e2e unless the user asked. If they did, pick the highest-priority trigger they named. Do not add P3 in the same change unless asked.
 
@@ -157,16 +158,16 @@ Unique `Prefix`; cleanup via `t.Cleanup`. Do not depend on other tests’ charac
 
 Tracked issues: URL in comment + id in `ConfirmedBugf`. State expected green-on-fixed vs CONFIRMED-BUG-on-unfixed. Do not claim blizzlike without issue, PR, or reviewed wowhead/web evidence.
 
-Flake: classify (infra, timing, pad collision, dirty world, core race). Fix waiters / Arm-Send-Wait / `CombatReady` / unique prefixes / re-wait after tele. Intermittent fail on a correct core is a harness/test bug until proven otherwise. Quarantine (`t.Skip` + reason) only for environmental flake, rare and ticketed. NEVER silent retries or endless timeout bumps.
+Flake: classify (infra, timing, pad collision, dirty world, core race). Fix waiters / Arm-Send-Wait / `CombatReady` / unique prefixes / re-wait after tele. Intermittent fail on a correct core is a harness/test bug until proven otherwise. Failing every run since one commit is not a flake: find that commit (often a new test dirtying the pad for the next in file order). Bots disagreeing on one server field point at the harness parser. Quarantine (`t.Skip` + reason) only for environmental flake, rare and ticketed. NEVER silent retries or endless timeout bumps.
 
 ## Open issues
 
-| Core | Test |
-|------|------|
-| Unfixed | Comment out the whole test + TODO + URL. Re-enable MUST hard-fail. |
-| Fixed | Uncomment; MUST go green. Keep `TestAC_<n>_` and comment. |
-| Invalid / cannot repro | Delete the disabled block; no lying TODOs. |
-| Env cannot run | `Preconditionf` or inventory `blocked-*`; not a soft PASS. |
+| Core                   | Test                                                               |
+| ---------------------- | ------------------------------------------------------------------ |
+| Unfixed                | Comment out the whole test + TODO + URL. Re-enable MUST hard-fail. |
+| Fixed                  | Uncomment; MUST go green. Keep `TestAC_<n>_` and comment.          |
+| Invalid / cannot repro | Delete the disabled block; no lying TODOs.                         |
+| Env cannot run         | `Preconditionf` or inventory `blocked-*`; not a soft PASS.         |
 
 NEVER let a test PASS while the product oracle is wrong. NEVER multi-retry + soft-exit to hide flakes or open bugs. NEVER delete a green regression because the issue closed.
 
