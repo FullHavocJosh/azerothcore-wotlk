@@ -7,13 +7,26 @@ description: |
 on:
   push:
     branches:
-      - 'master'
-      - 'test-staging'
+      - "master"
+      - "test-staging"
+    # Skip when every changed file is docs or non-build GitHub config. A
+    # filtered-out workflow never starts, so it can't cancel an in-progress
+    # run for the same ref either.
+    paths-ignore:
+      - "**/*.md"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/FUNDING.yml"
+      - ".github/labeler.yml"
   pull_request:
     types:
       - opened
       - reopened
       - synchronize
+    paths-ignore:
+      - "**/*.md"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/FUNDING.yml"
+      - ".github/labeler.yml"
   workflow_dispatch:
 
 concurrency:
@@ -208,22 +221,22 @@ jobs:
 
       - name: Configure AzerothCore settings
         run: |
-            touch conf/config.sh
-            echo 'MTHREADS=4' >> conf/config.sh
-            echo 'CBUILD_TESTING=ON' >> conf/config.sh
-            echo 'AC_ENABLE_ROOT_CMAKE_INSTALL=1' >> conf/config.sh
-            echo 'export AC_CONFIG_POLICY=$AC_CONFIG_POLICY_PRESET_ZERO_CONF' >> conf/config.sh
-            echo 'AC_ENABLE_CONF_COPY_ON_INSTALL=0' >> conf/config.sh
-            cat conf/config.sh
+          touch conf/config.sh
+          echo 'MTHREADS=4' >> conf/config.sh
+          echo 'CBUILD_TESTING=ON' >> conf/config.sh
+          echo 'AC_ENABLE_ROOT_CMAKE_INSTALL=1' >> conf/config.sh
+          echo 'export AC_CONFIG_POLICY=$AC_CONFIG_POLICY_PRESET_ZERO_CONF' >> conf/config.sh
+          echo 'AC_ENABLE_CONF_COPY_ON_INSTALL=0' >> conf/config.sh
+          cat conf/config.sh
 
-            # debug content of AC_CONFIG_POLICY
-            ./acore.sh config show AC_CONFIG_POLICY
+          # debug content of AC_CONFIG_POLICY
+          ./acore.sh config show AC_CONFIG_POLICY
 
       - name: Test module commands
         run: |
           ./acore.sh module install mod-autobalance
           ./acore.sh module install mod-duel-reset
-          
+
           ./acore.sh module list
 
           ./acore.sh module install --all
